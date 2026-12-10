@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Chime – payment alerts for creators</title>
+<style>
+:root{--bg:#eef2f7;--ink:#10233f;--mu:#5b6b82;--line:#cfd8e4;--yel:#f2b705;--grn:#0f7b6c;--sf:#fff;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#0d1726;--ink:#e8eef8;--mu:#93a4bc;--line:#243652;--sf:#13233a;--grn:#4fd1b5;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Avenir Next","Segoe UI",system-ui,sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+main{max-width:640px;margin:0 auto;padding:20px 18px 60px}
+h1{font-size:1.9rem;line-height:1.15;margin:28px 0 10px;letter-spacing:-.02em}h2{font-size:1.1rem;margin:34px 0 8px}
+p{margin:0 0 12px;color:var(--mu);max-width:60ch}
+a,button{font:inherit}
+input{font:inherit;width:100%;padding:12px;border:1.5px solid var(--line);border-radius:6px;background:var(--sf);color:var(--ink)}
+button{border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:6px;cursor:pointer;font-weight:600}
+button.alt{background:transparent;color:var(--ink)}button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.sum{display:flex;gap:28px;margin:6px 0 0}.sum b{display:block;font-size:1.7rem;font-variant-numeric:tabular-nums}.sum span{color:var(--mu);font-size:.9rem}
+.feed{margin-top:8px}.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
+.row small{color:var(--mu);display:block}.amt{font-weight:700;color:var(--grn);font-variant-numeric:tabular-nums}
+.url{display:block;padding:10px 12px;background:var(--sf);border:1.5px dashed var(--line);border-radius:6px;word-break:break-all;font-size:.88rem;margin:6px 0}
+.step{border-left:4px solid var(--yel);padding:2px 0 2px 14px;margin:14px 0}.step b{display:block}
+.live{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--mu);margin-right:6px}.live.on{background:var(--grn)}
+#al{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 32px));background:var(--yel);color:#10233f;border-radius:4px;padding:16px 18px 20px;box-shadow:6px 6px 0 #10233f;transform:translateX(-130%);z-index:9;overflow:hidden}
+#al.in{animation:in .55s cubic-bezier(.2,1.25,.35,1) forwards}#al.out{animation:out .35s ease-in forwards}
+#al .n{font-weight:600;font-size:1.05rem}#al .a{font-size:2.9rem;font-weight:800;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;transform-origin:left bottom}
+#al.in .a{animation:thump .5s .25s both}#al i{position:absolute;left:0;bottom:0;height:5px;width:100%;background:#10233f;transform-origin:left}
+#al.in i{animation:drain 6s linear forwards}
+@keyframes in{from{transform:translateX(-130%) rotate(-2deg)}to{transform:none}}@keyframes out{to{transform:translateX(-130%)}}
+@keyframes thump{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}@keyframes drain{to{transform:scaleX(0)}}
+@media (prefers-reduced-motion:reduce){#al.in,#al.out{animation:none;transform:none}#al.in .a,#al.in i{animation:none}}
+html.ov,html.ov body{background:transparent}html.ov main{display:none}
+.hide{display:none}
+</style></head><body>
+<div id="al" role="status" aria-live="polite"><div class="n" id="an"></div><div class="a" id="aa"></div><i></i></div>
+<main id="home" class="hide">
+<h1>Know the moment someone pays you.</h1>
+<p>Show your payment QR as usual. When a supporter pays, a bank alert reaches your phone, and Chime turns it into an on-screen alert for you or your stream.</p>
+<label for="nm" style="font-weight:600">Your name or channel</label>
+<input id="nm" maxlength="40" autocomplete="off" placeholder="e.g. Asha Plays">
+<div class="bar"><button id="mk">Create my dashboard</button></div><p id="er" style="color:#c2410c;margin-top:8px"></p>
+<p>Chime never asks for your bank login, UPI PIN or OTP. It keeps only the sender name, amount and time, never the SMS itself.</p>
+</main>
+<main id="dash" class="hide">
+<h1 id="hi"></h1>
+<div class="sum"><div><b id="n">0</b><span>payments</span></div><div><b id="t">₹0</b><span>received</span></div><div><b id="b">₹0</b><span>largest</span></div></div>
+<div class="bar"><button id="test">Send a test alert</button><button class="alt" id="snd">Sound: off</button></div>
+<p style="margin-top:10px"><span class="live" id="lv"></span><span id="ls">Connecting…</span></p>
+<h2>Recent payments</h2><div class="feed" id="feed"><p>Nothing yet. Send a test alert to see how it looks.</p></div>
+<h2>Connect your phone</h2>
+<div class="step"><b>1. Copy your private link</b><span class="url" id="hook"></span><button class="alt" id="cp">Copy link</button><p style="margin-top:8px">Keep it private. Anyone with it can add payments.</p></div>
+<div class="step"><b>2. Forward bank SMS to it</b><p>Android: in MacroDroid or SMS Forwarder, add a rule: when a message contains “credited”, send an HTTP POST to the link with the message as text.<br>iPhone: in Shortcuts, add an automation for messages containing “credited” that runs “Get contents of URL” with method POST and the message as the body.</p></div>
+<div class="step"><b>3. Show alerts on stream</b><span class="url" id="ovl"></span><p>In OBS, add a Browser Source with this link. It stays transparent until a payment arrives.</p></div>
+<h2>Your data</h2><p>Deleting removes your dashboard, link and payment history for good.</p><button class="alt" id="del">Delete my data</button>
+</main>
+<script>
+const $=id=>document.getElementById(id),P=location.pathname.split('/').filter(Boolean),mode=P[0]||'home',view=P[1];
+const inr=n=>'₹'+Number(n).toLocaleString('en-IN');let ctx=null,sound=false,hid;
+try{sound=localStorage.getItem('snd')==='1'}catch{}
+function chime(){if(!sound)return;try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();[523,784].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.14;o.frequency.value=f;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.2,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.5);o.start(t);o.stop(t+.55)})}catch{}}
+function alertIn(name,amt){const a=$('al');$('an').textContent=name+' paid you';chime();a.className='';void a.offsetWidth;a.className='in';
+ const t0=performance.now();(function c(t){const k=Math.min(1,(t-t0)/800);$('aa').textContent=inr(Math.round(amt*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(c)})(t0);
+ clearTimeout(hid);hid=setTimeout(()=>{a.className='out'},6000)}
+function connect(onPay){const es=new EventSource('/events/'+view);es.onopen=()=>{$('lv').className='live on';$('ls').textContent='Live. Waiting for payments.'};
+ es.onerror=()=>{if($('lv')){$('lv').className='live';$('ls').textContent='Reconnecting…'}};es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='payment'){alertIn(d.name,d.amt);onPay&&onPay(d)}}}
+if(mode==='o'){document.documentElement.classList.add('ov');connect()}
+else if(mode==='c'){$('dash').classList.remove('hide');let list=[];
+ const render=()=>{$('n').textContent=list.length;$('t').textContent=inr(list.reduce((s,x)=>s+x.amt,0));$('b').textContent=inr(Math.max(0,...list.map(x=>x.amt)));
+  const f=$('feed');f.textContent='';if(!list.length){f.innerHTML='<p>Nothing yet. Send a test alert to see how it looks.</p>';return}
+  list.slice(0,50).forEach(x=>{const r=document.createElement('div');r.className='row';const l=document.createElement('div'),s=document.createElement('small'),b=document.createElement('b'),a=document.createElement('div');
+   b.textContent=x.name;s.textContent=new Date(x.at).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});a.className='amt';a.textContent='+'+inr(x.amt);l.append(b,s);r.append(l,a);f.append(r)})};
+ fetch('/api/me/'+view).then(r=>r.ok?r.json():Promise.reject()).then(d=>{$('hi').textContent=d.name;$('hook').textContent=location.origin+'/hook/'+d.key;$('ovl').textContent=location.origin+'/o/'+view;list=d.payments;render();connect(p=>{if(!p.test){list.unshift(p);render()}})}).catch(()=>{$('hi').textContent='Dashboard not found'});
+ $('test').onclick=()=>fetch('/api/test/'+view,{method:'POST'});
+ const sb=()=>{$('snd').textContent='Sound: '+(sound?'on':'off')};sb();$('snd').onclick=()=>{sound=!sound;try{localStorage.setItem('snd',sound?'1':'0')}catch{}sb();chime()};
+ $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('hook').textContent);$('cp').textContent='Copied'}catch{$('cp').textContent='Select the link and copy it'}};
+ $('del').onclick=()=>{if(confirm('Delete your dashboard and all payment history?'))fetch('/api/me/'+view,{method:'DELETE'}).then(()=>location.href='/')}}
+else{$('home').classList.remove('hide');$('mk').onclick=async()=>{const r=await fetch('/api/creators',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('nm').value})});const d=await r.json();if(r.ok)location.href='/c/'+d.view;else $('er').textContent=d.error}}
+</script></body></html>
