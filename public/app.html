@@ -75,8 +75,9 @@ html.fo.tp #fb{background:transparent}html.fo.tp .ft{text-shadow:0 2px 8px rgba(
 <div class="step"><b>New fund</b>
 <input id="fn2" maxlength="40" placeholder="Fund name, e.g. New microphone" style="margin:8px 0">
 <input id="fg" type="number" min="1" inputmode="numeric" placeholder="Goal in ₹" style="margin-bottom:8px">
-<label for="ff" style="font-weight:600">Your payment QR image</label>
-<input id="ff" type="file" accept="image/*" style="margin:6px 0 8px">
+<label for="fu" style="font-weight:600">Your UPI ID</label>
+<input id="fu" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. name@okaxis" style="margin:6px 0 8px">
+<details style="margin-bottom:12px"><summary style="cursor:pointer;color:var(--mu)">Or use a QR image instead</summary><input id="ff" type="file" accept="image/*" style="margin:8px 0 0"></details>
 <label class="chk"><input type="checkbox" id="fm"><span>Count every payment while this fund runs. Turn this on if your bank SMS doesn’t show the payment note.</span></label>
 <button id="mkf">Create fund</button><p id="fe" style="color:#c2410c;margin:8px 0 0"></p></div>
 <h2>Connect your phone</h2>
@@ -117,7 +118,7 @@ else if(mode==='c'){$('dash').classList.remove('hide');let list=[];
  $('aa2').onclick=()=>{const v=$('ac').value.trim(),er=$('ae');er.textContent='';if(!/^\d{4}$/.test(v)){er.textContent='Enter exactly 4 digits.';return}if(accts.length>=5){er.textContent='Up to 5 accounts.';return}$('ac').value='';saveAccts([...accts,v])};
  let funds=[];
  const qrFor=f=>{const ps=new URLSearchParams(f.qr.split('?')[1]||''),o=[];ps.set('tn','Fund '+f.code);ps.forEach((v,k)=>o.push(k+'='+encodeURIComponent(v)));return 'upi://pay?'+o.join('&')};
- const drawFunds=()=>{const box=$('funds');box.textContent='';if(!funds.length){box.innerHTML='<p>No funds yet.</p>';return}
+ const drawFunds=()=>{const box=$('funds');box.textContent='';if(!$('fu').value&&funds.length){const m=funds[funds.length-1].qr.match(/[?&]pa=([^&]+)/);if(m){try{$('fu').value=decodeURIComponent(m[1])}catch(e){}}}if(!funds.length){box.innerHTML='<p>No funds yet.</p>';return}
   funds.forEach(f=>{const d=document.createElement('div');d.className='step';const pc=Math.min(100,Math.round(f.raised/f.goal*100));
    const t=document.createElement('b');t.textContent=f.name+': '+inr(f.raised)+' of '+inr(f.goal)+' ('+pc+'%)';
    const bar=document.createElement('div');bar.className='tr';bar.style.cssText='background:var(--line);margin:8px 0';const fill=document.createElement('div');fill.style.cssText='height:100%;background:var(--yel);width:'+pc+'%';bar.append(fill);
@@ -138,10 +139,16 @@ else if(mode==='c'){$('dash').classList.remove('hide');let list=[];
    const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:'attemptBoth'});
    if(r&&/^upi:\/\/pay/i.test(r.data))return r.data}
   return null};
- $('mkf').onclick=async()=>{const f=$('ff').files[0],name=$('fn2').value.trim(),goal=+$('fg').value,er=$('fe');er.textContent='';
-  if(!name||!(goal>0)||!f){er.textContent='Add a name, a goal and your QR image.';return}
-  let qr;try{qr=await readQR(f)}catch(e){er.textContent=e.message==='decode'?'The app can’t open that kind of picture. Take a screenshot of your QR and use that.':'Could not read that file. Pick it again, or use a screenshot of your QR.';return}
-  if(!qr){er.textContent='No UPI QR found in that image. Use a clear screenshot with the whole QR visible.';return}
+ $('mkf').onclick=async()=>{const f=$('ff').files[0],upi=$('fu').value.trim(),name=$('fn2').value.trim(),goal=+$('fg').value,er=$('fe');er.textContent='';
+  if(!name||!(goal>0)){er.textContent='Add a fund name and a goal amount.';return}
+  let qr=null;
+  if(upi){
+   if(!/^[\w.\-]{2,256}@[A-Za-z][A-Za-z0-9.\-]{1,64}$/.test(upi)){er.textContent='That UPI ID doesn’t look right. It looks like name@bank.';return}
+   qr='upi://pay?pa='+encodeURIComponent(upi)+'&pn='+encodeURIComponent($('hi').textContent||'Creator')+'&cu=INR';
+  }else if(f){
+   try{qr=await readQR(f)}catch(e){er.textContent=e.message==='decode'?'The app can’t open that kind of picture. Type your UPI ID instead.':'Could not read that file. Type your UPI ID instead.';return}
+   if(!qr){er.textContent='No UPI QR found in that image. Type your UPI ID instead.';return}
+  }else{er.textContent='Enter your UPI ID.';return}
   fetch('/api/funds/'+view,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,goal,qr,mode:$('fm').checked?'all':'note'})}).then(r=>r.json()).then(d=>{if(d.error)er.textContent=d.error;else{$('fn2').value='';$('fg').value='';$('ff').value='';loadFunds()}}).catch(()=>{er.textContent='Could not reach the server. Try again.'})};
  $('test').onclick=()=>fetch('/api/test/'+view,{method:'POST'});
  const sb=()=>{$('snd').textContent='Sound: '+(sound?'on':'off')};sb();$('snd').onclick=()=>{sound=!sound;try{localStorage.setItem('snd',sound?'1':'0')}catch{}sb();chime()};
