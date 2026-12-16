@@ -45,6 +45,12 @@ function parse(s){
   const ref=(s.match(/\b(\d{12})\b/)||[])[1]||null;
   return{name:n,amt:parseFloat(a[1].replace(/,/g,'')),ref};
 }
+// Finds the account digits a bank SMS mentions, e.g. "A/c XX1234" or "account ending 1234".
+function acct4(s){
+  const a=String(s).match(/(?:a\/c|acc(?:oun)?t)\.?\s*(?:no\.?)?\s*(?:ending(?: with)?)?\s*[:\-]?\s*[x*]*\s*(\d{3,4})(?!\d)/i);
+  if(a)return a[1];
+  const m=String(s).match(/[x*]{2,}\s*(\d{4})(?!\d)/i);return m?m[1]:null;
+}
 function push(view,evt){(clients[view]||[]).forEach(r=>r.write('data: '+JSON.stringify(evt)+'\n\n'))}
 function body(req){return new Promise((ok,no)=>{let b='';req.on('data',c=>{b+=c;if(b.length>8192){no(new Error('too big'));req.destroy()}});req.on('end',()=>ok(b))})}
 function send(res,code,obj){res.writeHead(code,{'Content-Type':'application/json'});res.end(JSON.stringify(obj))}
@@ -78,13 +84,18 @@ const server=http.createServer(async(req,res)=>{
         c.funds.push(f);save();return send(res,201,f);
       }
     }
+    if(req.method==='POST'&&p[0]==='api'&&p[1]==='accounts'&&p[2]){
+      const c=byView(p[2]);if(!c)return send(res,404,{error:'Not found'});
+      const j=JSON.parse(await body(req)||'{}'),a=(Array.isArray(j.accounts)?j.accounts:[]).map(x=>String(x).trim()).filter(x=>/^\d{4}$/.test(x));
+      c.accounts=[...new Set(a)].slice(0,5);save();return send(res,200,{accounts:c.accounts});
+    }
     if(req.method==='GET'&&p[0]==='api'&&p[1]==='fund'&&p[2]){
       for(const c of db.creators){const f=c.funds.find(x=>x.id===p[2]);if(f)return send(res,200,{name:f.name,goal:f.goal,raised:f.raised})}
       return send(res,404,{error:'Not found'});
     }
     if(p[0]==='api'&&p[1]==='me'&&p[2]){
       const c=byView(p[2]);if(!c)return send(res,404,{error:'Not found'});
-      if(req.method==='GET')return send(res,200,{name:c.name,key:c.key,payments:c.payments.slice(0,100),funds:c.funds});
+      if(req.method==='GET')return send(res,200,{name:c.name,key:c.key,payments:c.payments.slice(0,100),funds:c.funds,accounts:c.accounts||[]});
       if(req.method==='DELETE'){db.creators=db.creators.filter(x=>x!==c);save();(clients[c.view]||[]).forEach(r=>r.end());return send(res,200,{deleted:true})}
     }
     if(req.method==='POST'&&p[0]==='api'&&p[1]==='test'&&p[2]){
@@ -112,6 +123,9 @@ const server=http.createServer(async(req,res)=>{
       if(ct.includes('json')){try{const j=JSON.parse(raw);msg=j.message||j.sms||j.text||j.body||''}catch{}}
       else if(ct.includes('urlencoded')){const f=new URLSearchParams(raw);msg=f.get('message')||f.get('sms')||f.get('text')||raw}
       const r=parse(msg);if(!r)return send(res,200,{ignored:true});
+      // If the creator named their receiving account(s), ignore credits that mention a different account.
+      const seen=acct4(msg),mine=c.accounts||[];
+      if(mine.length&&seen&&!mine.some(a=>a.endsWith(seen)||seen.endsWith(a)))return send(res,200,{ignored:true,reason:'other account'});
       const dup=c.payments.find(x=>r.ref&&x.ref===r.ref);if(dup)return send(res,200,{duplicate:true});
       const pay={id:rid(4),name:r.name,amt:r.amt,ref:r.ref,at:Date.now()};
       // A payment note like "Fund CF3A9B" in the SMS sends it to that fund. Funds in "all" mode also take untagged payments.
@@ -121,7 +135,7 @@ const server=http.createServer(async(req,res)=>{
       if(fund){fund.raised+=r.amt;pay.fund=fund.id;pay.fundName=fund.name}
       c.payments.unshift(pay);c.payments=c.payments.slice(0,500);save();
       push(c.view,{type:'payment',...pay});
-      if(fund)push('f'+fund.id,{type:'fund',name:fund.name,goal:fund.goal,raised:fund.raised});return send(res,200,{ok:true});
+      if(fund)push('f'+fund.id,{type:'fund',name:fund.name,goal:fund.goal,raised:fund.raised});return send(res,200,{ok:true,name:pay.name,amt:pay.amt});
     }
     res.writeHead(404);res.end('Not found');
   }catch(e){send(res,400,{error:'Bad request'})}
@@ -130,4 +144,4 @@ loadDB().then(()=>{
   db.creators.forEach(c=>{c.funds=c.funds||[]});
   server.listen(PORT,()=>console.log('Running on http://localhost:'+PORT+' ('+(useSB?'Supabase storage':'file storage')+')'));
 }).catch(e=>{console.error(e.message);process.exit(1)});
-module.exports={parse};
+module.exports={parse,acct4};
