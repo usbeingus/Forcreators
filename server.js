@@ -39,7 +39,7 @@ function parse(s){
   const a=s.match(/(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d+)?)/i);if(!a)return null;
   let n=null,m;
   if(m=s.match(/UPI\/([A-Za-z][A-Za-z .]+?)\//))n=m[1];
-  else if(m=s.match(/from\s+([A-Za-z][A-Za-z .]+?)\s*[(,.]/))n=m[1];
+  else if(m=s.match(/from\s+([A-Za-z][A-Za-z .]*?)\s*(?:[(,.!]|\s+(?:via|on|to|using|in|at|ref|upi)\b|$)/i))n=m[1];
   else if(m=s.match(/from\s+([\w.\-]+)@\w+/))n=m[1].replace(/[._\-]+/g,' ');
   n=(n||'Someone').trim().replace(/\b\w/g,c=>c.toUpperCase()).slice(0,40);
   const ref=(s.match(/\b(\d{12})\b/)||[])[1]||null;
@@ -118,16 +118,24 @@ const server=http.createServer(async(req,res)=>{
     if(req.method==='POST'&&p[0]==='hook'&&p[1]){
       const c=byKey(p[1]);if(!c)return send(res,404,{error:'Unknown link'});
       if(limited(c.key))return send(res,429,{error:'Slow down'});
-      const raw=await body(req);let msg=raw;
+      const raw=await body(req);let msg=raw,src='s';
       const ct=req.headers['content-type']||'';
-      if(ct.includes('json')){try{const j=JSON.parse(raw);msg=j.message||j.sms||j.text||j.body||''}catch{}}
+      if(ct.includes('json')){try{const j=JSON.parse(raw);msg=j.message||j.sms||j.text||j.body||'';if(j.source==='notification')src='n'}catch{}}
       else if(ct.includes('urlencoded')){const f=new URLSearchParams(raw);msg=f.get('message')||f.get('sms')||f.get('text')||raw}
       const r=parse(msg);if(!r)return send(res,200,{ignored:true});
       // If the creator named their receiving account(s), ignore credits that mention a different account.
       const seen=acct4(msg),mine=c.accounts||[];
       if(mine.length&&seen&&!mine.some(a=>a.endsWith(seen)||seen.endsWith(a)))return send(res,200,{ignored:true,reason:'other account'});
-      const dup=c.payments.find(x=>r.ref&&x.ref===r.ref);if(dup)return send(res,200,{duplicate:true});
-      const pay={id:rid(4),name:r.name,amt:r.amt,ref:r.ref,at:Date.now()};
+      // Same payment reported twice: same reference, or (when a notification and an SMS/notification have no shared reference) same amount within 90 seconds.
+      const now=Date.now();
+      const dup=c.payments.find(x=>{
+        if(r.ref&&x.ref===r.ref)return true;
+        if(r.ref&&x.ref)return false;
+        if(now-x.at>90000||x.amt!==r.amt)return false;
+        return src==='n'||x.src==='n';
+      });
+      if(dup)return send(res,200,{duplicate:true});
+      const pay={id:rid(4),name:r.name,amt:r.amt,ref:r.ref,src,at:now};
       // A payment note like "Fund CF3A9B" in the SMS sends it to that fund. Funds in "all" mode also take untagged payments.
       const tag=String(msg).match(/CF[0-9A-F]{5}/i);
       let fund=tag?c.funds.find(f=>f.code===tag[0].toUpperCase()):null;
