@@ -44,6 +44,9 @@ label.chk{display:flex;gap:8px;align-items:flex-start;margin:4px 0 12px;color:va
 #fi{height:100%;width:0;background:var(--yel);transition:width 1.4s cubic-bezier(.2,.8,.2,1)}#fb.pulse{animation:pl .7s}
 @keyframes pl{40%{transform:scale(1.03)}}
 html.fo,html.fo body{background:transparent}html.fo main,html.fo #al{display:none}
+html.fo #fb{inset:0;max-width:none;border-radius:0;box-shadow:none;display:flex;flex-direction:column;justify-content:center;padding:0 4vmin}
+html.fo .ft{font-size:min(24vh,4.5vw)}html.fo .tr{height:min(22vh,3.5vw);margin-top:min(8vh,1.4vw);border-radius:min(4vh,.7vw)}
+html.fo.tp #fb{background:transparent}html.fo.tp .ft{text-shadow:0 2px 8px rgba(0,0,0,.6)}
 </style></head><body>
 <div id="al" role="status" aria-live="polite"><div class="n" id="an"></div><div class="a" id="aa"></div><div class="m" id="am"></div><i></i></div>
 <div id="fb" class="hide"><div class="ft"><span id="fnm"></span><span id="fam"></span></div><div class="tr"><div id="fi"></div></div></div>
@@ -96,7 +99,7 @@ function alertIn(name,amt,fund){const a=$('al'),t=amt>100?4:amt>=50?3:amt>=11?2:
 function connect(onPay){const es=new EventSource('/events/'+view);es.onopen=()=>{$('lv').className='live on';$('ls').textContent='Live. Waiting for payments.'};
  es.onerror=()=>{if($('lv')){$('lv').className='live';$('ls').textContent='Reconnecting…'}};es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='payment'){alertIn(d.name,d.amt,d.fundName);onPay&&onPay(d)}}}
 if(mode==='o'){document.documentElement.classList.add('ov');connect()}
-else if(mode==='f'){document.documentElement.classList.add('fo');$('fb').classList.remove('hide');
+else if(mode==='f'){document.documentElement.classList.add('fo');if(/transparent/.test(location.search))document.documentElement.classList.add('tp');$('fb').classList.remove('hide');
  const draw=d=>{const p=d.goal>0?Math.min(100,d.raised/d.goal*100):0;$('fnm').textContent=d.name;$('fam').textContent=inr(d.raised)+' / '+inr(d.goal)+(d.raised>=d.goal?'  Goal reached!':'');$('fi').style.width=p+'%'};
  const get=()=>fetch('/api/fund/'+P[1]).then(r=>r.json()).then(d=>{if(!d.error)draw(d)});get();
  const es=new EventSource('/fevents/'+P[1]);es.onopen=get;es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='fund'){draw(d);const b=$('fb');b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse')}}}
@@ -117,20 +120,29 @@ else if(mode==='c'){$('dash').classList.remove('hide');let list=[];
  const drawFunds=()=>{const box=$('funds');box.textContent='';if(!funds.length){box.innerHTML='<p>No funds yet.</p>';return}
   funds.forEach(f=>{const d=document.createElement('div');d.className='step';const pc=Math.min(100,Math.round(f.raised/f.goal*100));
    const t=document.createElement('b');t.textContent=f.name+': '+inr(f.raised)+' of '+inr(f.goal)+' ('+pc+'%)';
+   const bar=document.createElement('div');bar.className='tr';bar.style.cssText='background:var(--line);margin:8px 0';const fill=document.createElement('div');fill.style.cssText='height:100%;background:var(--yel);width:'+pc+'%';bar.append(fill);
    const q=document.createElement('div');q.style.cssText='background:#fff;padding:10px;display:inline-block;margin:8px 0';new QRCode(q,{text:qrFor(f),width:180,height:180});
    const n=document.createElement('p');n.textContent='Show this QR to supporters. Its payment note is “Fund '+f.code+'”'+(f.mode==='all'?', and every payment counts while this fund runs.':'.')+(f.qr.includes('sign=')?' This QR looks signed, so test it with ₹1 first.':'');
    const l=document.createElement('span');l.className='url';l.textContent=location.origin+'/f/'+f.id;
-   const m=document.createElement('p');m.textContent='Add the link above as an OBS Browser Source to show the progress bar.';
+   const m=document.createElement('p');m.textContent='In OBS, add a Browser Source with this link. Set its width and height (for example 800 by 140), then drag and resize it on your scene like any other item. The bar fills the whole source.';
    const x=document.createElement('button');x.className='alt';x.textContent='Delete fund';x.onclick=()=>{if(confirm('Delete this fund?'))fetch('/api/funds/'+view+'/'+f.id,{method:'DELETE'}).then(loadFunds)};
-   d.append(t,q,n,l,m,x);box.append(d)})};
+   d.append(t,bar,q,n,l,m,x);box.append(d)})};
  const loadFunds=()=>fetch('/api/me/'+view).then(r=>r.json()).then(d=>{funds=d.funds||[];drawFunds()});
- $('mkf').onclick=()=>{const f=$('ff').files[0],name=$('fn2').value.trim(),goal=+$('fg').value,er=$('fe');er.textContent='';
+ // Reads the picture in a way that also works inside the Android app, shrinks big photos, and tries a few sizes.
+ const loadImg=f=>new Promise((ok,no)=>{const rd=new FileReader();rd.onerror=()=>no(new Error('read'));
+  rd.onload=()=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>no(new Error('decode'));i.src=rd.result};rd.readAsDataURL(f)});
+ const readQR=async f=>{let src;try{src=await createImageBitmap(f)}catch(e){src=await loadImg(f)}
+  const W=src.width||src.naturalWidth,H=src.height||src.naturalHeight;
+  for(const max of [1000,600,1600,400]){const k=Math.min(1,max/Math.max(W,H)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(W*k));c.height=Math.max(1,Math.round(H*k));
+   const x=c.getContext('2d');x.drawImage(src,0,0,c.width,c.height);
+   const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height,{inversionAttempts:'attemptBoth'});
+   if(r&&/^upi:\/\/pay/i.test(r.data))return r.data}
+  return null};
+ $('mkf').onclick=async()=>{const f=$('ff').files[0],name=$('fn2').value.trim(),goal=+$('fg').value,er=$('fe');er.textContent='';
   if(!name||!(goal>0)||!f){er.textContent='Add a name, a goal and your QR image.';return}
-  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);
-   const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);
-   if(!r||!/^upi:\/\/pay/i.test(r.data)){er.textContent='Could not read a UPI QR from that image. Use a clear screenshot.';return}
-   fetch('/api/funds/'+view,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,goal,qr:r.data,mode:$('fm').checked?'all':'note'})}).then(r=>r.json()).then(d=>{if(d.error)er.textContent=d.error;else{$('fn2').value='';$('fg').value='';$('ff').value='';loadFunds()}})};
-  img.onerror=()=>{er.textContent='Could not open that image.'};img.src=URL.createObjectURL(f)};
+  let qr;try{qr=await readQR(f)}catch(e){er.textContent=e.message==='decode'?'The app can’t open that kind of picture. Take a screenshot of your QR and use that.':'Could not read that file. Pick it again, or use a screenshot of your QR.';return}
+  if(!qr){er.textContent='No UPI QR found in that image. Use a clear screenshot with the whole QR visible.';return}
+  fetch('/api/funds/'+view,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,goal,qr,mode:$('fm').checked?'all':'note'})}).then(r=>r.json()).then(d=>{if(d.error)er.textContent=d.error;else{$('fn2').value='';$('fg').value='';$('ff').value='';loadFunds()}}).catch(()=>{er.textContent='Could not reach the server. Try again.'})};
  $('test').onclick=()=>fetch('/api/test/'+view,{method:'POST'});
  const sb=()=>{$('snd').textContent='Sound: '+(sound?'on':'off')};sb();$('snd').onclick=()=>{sound=!sound;try{localStorage.setItem('snd',sound?'1':'0')}catch{}sb();chime()};
  $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('hook').textContent);$('cp').textContent='Copied'}catch{$('cp').textContent='Select the link and copy it'}};
