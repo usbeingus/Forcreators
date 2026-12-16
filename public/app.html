@@ -2,6 +2,8 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Chime – payment alerts for creators</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 :root{--bg:#eef2f7;--ink:#10233f;--mu:#5b6b82;--line:#cfd8e4;--yel:#f2b705;--grn:#0f7b6c;--sf:#fff;color-scheme:light}
 @media (prefers-color-scheme:dark){:root{--bg:#0d1726;--ink:#e8eef8;--mu:#93a4bc;--line:#243652;--sf:#13233a;--grn:#4fd1b5;color-scheme:dark}}
@@ -14,7 +16,8 @@ input{font:inherit;width:100%;padding:12px;border:1.5px solid var(--line);border
 button{border:1.5px solid var(--ink);background:var(--ink);color:var(--bg);padding:11px 16px;border-radius:6px;cursor:pointer;font-weight:600}
 button.alt{background:transparent;color:var(--ink)}button:focus-visible,input:focus-visible{outline:3px solid var(--yel);outline-offset:2px}
 .bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.sum{display:flex;gap:28px;margin:6px 0 0}.sum b{display:block;font-size:1.7rem;font-variant-numeric:tabular-nums}.sum span{color:var(--mu);font-size:.9rem}
+.sum{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin:8px 0 0}.sum>div{background:var(--sf);border:1.5px solid var(--line);border-radius:6px;padding:10px 12px;min-width:0}.sum b{display:block;font-size:1.35rem;font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sum span{color:var(--mu);font-size:.85rem}
+.chip{display:inline-flex;align-items:center;gap:8px;background:var(--sf);border:1.5px solid var(--line);border-radius:99px;padding:4px 6px 4px 12px;margin:0 8px 8px 0;font-variant-numeric:tabular-nums}.chip button{padding:2px 9px;border-radius:99px;background:transparent;color:var(--ink);border:0;font-size:1.1rem;line-height:1.3}
 .feed{margin-top:8px}.row{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid var(--line)}
 .row small{color:var(--mu);display:block}.amt{font-weight:700;color:var(--grn);font-variant-numeric:tabular-nums}
 .url{display:block;padding:10px 12px;background:var(--sf);border:1.5px dashed var(--line);border-radius:6px;word-break:break-all;font-size:.88rem;margin:6px 0}
@@ -25,13 +28,25 @@ button.alt{background:transparent;color:var(--ink)}button:focus-visible,input:fo
 #al .n{font-weight:600;font-size:1.05rem}#al .a{font-size:2.9rem;font-weight:800;line-height:1.1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;transform-origin:left bottom}
 #al.in .a{animation:thump .5s .25s both}#al i{position:absolute;left:0;bottom:0;height:5px;width:100%;background:#10233f;transform-origin:left}
 #al.in i{animation:drain 6s linear forwards}
+#al .m{font-weight:700;font-size:1.05rem;margin-top:6px}
+#al.t1{background:#f6e08a}#al.t3{background:#ff9f1c}#al.t4{background:#ff5a4f;color:#fff;overflow:visible}#al.t4 i{background:#fff}
+#al.t4 .a{font-size:3.3rem}
+.cf{position:absolute;left:50%;top:35%;width:9px;height:9px;pointer-events:none;animation:burst 1.2s cubic-bezier(.1,.8,.3,1) forwards}
+@keyframes burst{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
 @keyframes in{from{transform:translateX(-130%) rotate(-2deg)}to{transform:none}}@keyframes out{to{transform:translateX(-130%)}}
 @keyframes thump{0%{transform:scale(.6)}60%{transform:scale(1.12)}100%{transform:scale(1)}}@keyframes drain{to{transform:scaleX(0)}}
-@media (prefers-reduced-motion:reduce){#al.in,#al.out{animation:none;transform:none}#al.in .a,#al.in i{animation:none}}
+@media (prefers-reduced-motion:reduce){.cf{display:none}#al.in,#al.out{animation:none;transform:none}#al.in .a,#al.in i{animation:none}}
 html.ov,html.ov body{background:transparent}html.ov main{display:none}
 .hide{display:none}
+label.chk{display:flex;gap:8px;align-items:flex-start;margin:4px 0 12px;color:var(--mu);font-size:.92rem}label.chk input{width:auto;margin-top:5px}
+#fb{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:680px;background:#10233f;color:#fff;border-radius:4px;padding:12px 16px 14px;box-shadow:6px 6px 0 rgba(0,0,0,.25)}
+.ft{display:flex;justify-content:space-between;gap:12px;font-weight:700}.tr{height:16px;background:#2a3f63;border-radius:2px;margin-top:8px;overflow:hidden}
+#fi{height:100%;width:0;background:var(--yel);transition:width 1.4s cubic-bezier(.2,.8,.2,1)}#fb.pulse{animation:pl .7s}
+@keyframes pl{40%{transform:scale(1.03)}}
+html.fo,html.fo body{background:transparent}html.fo main,html.fo #al{display:none}
 </style></head><body>
-<div id="al" role="status" aria-live="polite"><div class="n" id="an"></div><div class="a" id="aa"></div><i></i></div>
+<div id="al" role="status" aria-live="polite"><div class="n" id="an"></div><div class="a" id="aa"></div><div class="m" id="am"></div><i></i></div>
+<div id="fb" class="hide"><div class="ft"><span id="fnm"></span><span id="fam"></span></div><div class="tr"><div id="fi"></div></div></div>
 <main id="home" class="hide">
 <h1>Know the moment someone pays you.</h1>
 <p>Show your payment QR as usual. When a supporter pays, a bank alert reaches your phone, and Chime turns it into an on-screen alert for you or your stream.</p>
@@ -42,10 +57,25 @@ html.ov,html.ov body{background:transparent}html.ov main{display:none}
 </main>
 <main id="dash" class="hide">
 <h1 id="hi"></h1>
-<div class="sum"><div><b id="n">0</b><span>payments</span></div><div><b id="t">₹0</b><span>received</span></div><div><b id="b">₹0</b><span>largest</span></div></div>
+<div class="sum"><div><b id="n">₹0</b><span>today</span></div><div><b id="t">₹0</b><span>all time</span></div><div><b id="b">–</b><span>top supporter</span></div></div>
 <div class="bar"><button id="test">Send a test alert</button><button class="alt" id="snd">Sound: off</button></div>
 <p style="margin-top:10px"><span class="live" id="lv"></span><span id="ls">Connecting…</span></p>
 <h2>Recent payments</h2><div class="feed" id="feed"><p>Nothing yet. Send a test alert to see how it looks.</p></div>
+<h2>Receiving account</h2>
+<p>Enter the last 4 digits of the bank account that receives your payments. Credits to any other account are ignored.</p>
+<div id="accs"></div>
+<div class="bar" style="margin-top:0"><input id="ac" inputmode="numeric" maxlength="4" placeholder="Last 4 digits, e.g. 1234" style="max-width:240px"><button id="aa2">Add account</button></div>
+<p id="ae" style="color:#c2410c;margin:8px 0 0"></p>
+<h2>Funds</h2>
+<p>Set a goal, add your payment QR, and put a progress bar on stream.</p>
+<div id="funds"></div>
+<div class="step"><b>New fund</b>
+<input id="fn2" maxlength="40" placeholder="Fund name, e.g. New microphone" style="margin:8px 0">
+<input id="fg" type="number" min="1" inputmode="numeric" placeholder="Goal in ₹" style="margin-bottom:8px">
+<label for="ff" style="font-weight:600">Your payment QR image</label>
+<input id="ff" type="file" accept="image/*" style="margin:6px 0 8px">
+<label class="chk"><input type="checkbox" id="fm"><span>Count every payment while this fund runs. Turn this on if your bank SMS doesn’t show the payment note.</span></label>
+<button id="mkf">Create fund</button><p id="fe" style="color:#c2410c;margin:8px 0 0"></p></div>
 <h2>Connect your phone</h2>
 <div class="step"><b>1. Copy your private link</b><span class="url" id="hook"></span><button class="alt" id="cp">Copy link</button><p style="margin-top:8px">Keep it private. Anyone with it can add payments.</p></div>
 <div class="step"><b>2. Forward bank SMS to it</b><p>Android: in MacroDroid or SMS Forwarder, add a rule: when a message contains “credited”, send an HTTP POST to the link with the message as text.<br>iPhone: in Shortcuts, add an automation for messages containing “credited” that runs “Get contents of URL” with method POST and the message as the body.</p></div>
@@ -57,18 +87,50 @@ const $=id=>document.getElementById(id),P=location.pathname.split('/').filter(Bo
 const inr=n=>'₹'+Number(n).toLocaleString('en-IN');let ctx=null,sound=false,hid;
 try{sound=localStorage.getItem('snd')==='1'}catch{}
 function chime(){if(!sound)return;try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();[523,784].forEach((f,i)=>{const o=ctx.createOscillator(),g=ctx.createGain(),t=ctx.currentTime+i*.14;o.frequency.value=f;o.connect(g);g.connect(ctx.destination);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.2,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.5);o.start(t);o.stop(t+.55)})}catch{}}
-function alertIn(name,amt){const a=$('al');$('an').textContent=name+' paid you';chime();a.className='';void a.offsetWidth;a.className='in';
+const MSGS={1:['Thank you!','Thanks a lot!'],2:['Thanks so much!','Really appreciate it!'],3:['You’re awesome, thank you!','Big love, thank you so much!'],4:['Absolute legend, thank you!','You’re a superstar, thank you!']};
+function alertIn(name,amt,fund){const a=$('al'),t=amt>100?4:amt>=50?3:amt>=11?2:1,m=MSGS[t];$('an').textContent=name+' paid you'+(fund?' for '+fund:'');$('am').textContent=m[Math.floor(Math.random()*m.length)];chime();a.querySelectorAll('.cf').forEach(x=>x.remove());a.className='';void a.offsetWidth;a.className='in t'+t;
+ if(t===4){const cols=['#ffffff','#10233f','#f2b705'];for(let i=0;i<26;i++){const c=document.createElement('b');c.className='cf';const g=Math.random()*6.28,d=90+Math.random()*130;c.style.cssText='--dx:'+Math.round(Math.cos(g)*d)+'px;--dy:'+Math.round(Math.sin(g)*d-40)+'px;--r:'+Math.round(Math.random()*720)+'deg;background:'+cols[i%3];a.append(c)}}
+
  const t0=performance.now();(function c(t){const k=Math.min(1,(t-t0)/800);$('aa').textContent=inr(Math.round(amt*(1-Math.pow(1-k,3))));if(k<1)requestAnimationFrame(c)})(t0);
  clearTimeout(hid);hid=setTimeout(()=>{a.className='out'},6000)}
 function connect(onPay){const es=new EventSource('/events/'+view);es.onopen=()=>{$('lv').className='live on';$('ls').textContent='Live. Waiting for payments.'};
- es.onerror=()=>{if($('lv')){$('lv').className='live';$('ls').textContent='Reconnecting…'}};es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='payment'){alertIn(d.name,d.amt);onPay&&onPay(d)}}}
+ es.onerror=()=>{if($('lv')){$('lv').className='live';$('ls').textContent='Reconnecting…'}};es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='payment'){alertIn(d.name,d.amt,d.fundName);onPay&&onPay(d)}}}
 if(mode==='o'){document.documentElement.classList.add('ov');connect()}
+else if(mode==='f'){document.documentElement.classList.add('fo');$('fb').classList.remove('hide');
+ const draw=d=>{const p=d.goal>0?Math.min(100,d.raised/d.goal*100):0;$('fnm').textContent=d.name;$('fam').textContent=inr(d.raised)+' / '+inr(d.goal)+(d.raised>=d.goal?'  Goal reached!':'');$('fi').style.width=p+'%'};
+ const get=()=>fetch('/api/fund/'+P[1]).then(r=>r.json()).then(d=>{if(!d.error)draw(d)});get();
+ const es=new EventSource('/fevents/'+P[1]);es.onopen=get;es.onmessage=e=>{const d=JSON.parse(e.data);if(d.type==='fund'){draw(d);const b=$('fb');b.classList.remove('pulse');void b.offsetWidth;b.classList.add('pulse')}}}
 else if(mode==='c'){$('dash').classList.remove('hide');let list=[];
- const render=()=>{$('n').textContent=list.length;$('t').textContent=inr(list.reduce((s,x)=>s+x.amt,0));$('b').textContent=inr(Math.max(0,...list.map(x=>x.amt)));
+ const render=()=>{const td=new Date().toDateString(),by={};list.forEach(x=>{by[x.name]=(by[x.name]||0)+x.amt});const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0];
+  $('n').textContent=inr(list.filter(x=>new Date(x.at).toDateString()===td).reduce((s,x)=>s+x.amt,0));$('t').textContent=inr(list.reduce((s,x)=>s+x.amt,0));$('b').textContent=top?top[0]:'–';
   const f=$('feed');f.textContent='';if(!list.length){f.innerHTML='<p>Nothing yet. Send a test alert to see how it looks.</p>';return}
   list.slice(0,50).forEach(x=>{const r=document.createElement('div');r.className='row';const l=document.createElement('div'),s=document.createElement('small'),b=document.createElement('b'),a=document.createElement('div');
    b.textContent=x.name;s.textContent=new Date(x.at).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});a.className='amt';a.textContent='+'+inr(x.amt);l.append(b,s);r.append(l,a);f.append(r)})};
- fetch('/api/me/'+view).then(r=>r.ok?r.json():Promise.reject()).then(d=>{$('hi').textContent=d.name;$('hook').textContent=location.origin+'/hook/'+d.key;$('ovl').textContent=location.origin+'/o/'+view;list=d.payments;render();connect(p=>{if(!p.test){list.unshift(p);render()}})}).catch(()=>{$('hi').textContent='Dashboard not found'});
+ fetch('/api/me/'+view).then(r=>r.ok?r.json():Promise.reject()).then(d=>{$('hi').textContent=d.name;$('hook').textContent=location.origin+'/hook/'+d.key;$('ovl').textContent=location.origin+'/o/'+view;list=d.payments;funds=d.funds||[];accts=d.accounts||[];render();drawFunds();drawAccts();connect(p=>{if(!p.test){list.unshift(p);render();loadFunds()}})}).catch(()=>{$('hi').textContent='Dashboard not found'});
+ let accts=[];
+ const drawAccts=()=>{const b=$('accs');b.textContent='';if(!accts.length){b.innerHTML='<p>No account set. Every credit alert is shown.</p>';return}
+  accts.forEach(a=>{const c=document.createElement('span');c.className='chip';c.append('Account ending '+a);const x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label','Remove');x.onclick=()=>saveAccts(accts.filter(y=>y!==a));c.append(x);b.append(c)})};
+ const saveAccts=l=>fetch('/api/accounts/'+view,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({accounts:l})}).then(r=>r.json()).then(d=>{accts=d.accounts||[];drawAccts()});
+ $('aa2').onclick=()=>{const v=$('ac').value.trim(),er=$('ae');er.textContent='';if(!/^\d{4}$/.test(v)){er.textContent='Enter exactly 4 digits.';return}if(accts.length>=5){er.textContent='Up to 5 accounts.';return}$('ac').value='';saveAccts([...accts,v])};
+ let funds=[];
+ const qrFor=f=>{const ps=new URLSearchParams(f.qr.split('?')[1]||''),o=[];ps.set('tn','Fund '+f.code);ps.forEach((v,k)=>o.push(k+'='+encodeURIComponent(v)));return 'upi://pay?'+o.join('&')};
+ const drawFunds=()=>{const box=$('funds');box.textContent='';if(!funds.length){box.innerHTML='<p>No funds yet.</p>';return}
+  funds.forEach(f=>{const d=document.createElement('div');d.className='step';const pc=Math.min(100,Math.round(f.raised/f.goal*100));
+   const t=document.createElement('b');t.textContent=f.name+': '+inr(f.raised)+' of '+inr(f.goal)+' ('+pc+'%)';
+   const q=document.createElement('div');q.style.cssText='background:#fff;padding:10px;display:inline-block;margin:8px 0';new QRCode(q,{text:qrFor(f),width:180,height:180});
+   const n=document.createElement('p');n.textContent='Show this QR to supporters. Its payment note is “Fund '+f.code+'”'+(f.mode==='all'?', and every payment counts while this fund runs.':'.')+(f.qr.includes('sign=')?' This QR looks signed, so test it with ₹1 first.':'');
+   const l=document.createElement('span');l.className='url';l.textContent=location.origin+'/f/'+f.id;
+   const m=document.createElement('p');m.textContent='Add the link above as an OBS Browser Source to show the progress bar.';
+   const x=document.createElement('button');x.className='alt';x.textContent='Delete fund';x.onclick=()=>{if(confirm('Delete this fund?'))fetch('/api/funds/'+view+'/'+f.id,{method:'DELETE'}).then(loadFunds)};
+   d.append(t,q,n,l,m,x);box.append(d)})};
+ const loadFunds=()=>fetch('/api/me/'+view).then(r=>r.json()).then(d=>{funds=d.funds||[];drawFunds()});
+ $('mkf').onclick=()=>{const f=$('ff').files[0],name=$('fn2').value.trim(),goal=+$('fg').value,er=$('fe');er.textContent='';
+  if(!name||!(goal>0)||!f){er.textContent='Add a name, a goal and your QR image.';return}
+  const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);
+   const r=jsQR(x.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+   if(!r||!/^upi:\/\/pay/i.test(r.data)){er.textContent='Could not read a UPI QR from that image. Use a clear screenshot.';return}
+   fetch('/api/funds/'+view,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,goal,qr:r.data,mode:$('fm').checked?'all':'note'})}).then(r=>r.json()).then(d=>{if(d.error)er.textContent=d.error;else{$('fn2').value='';$('fg').value='';$('ff').value='';loadFunds()}})};
+  img.onerror=()=>{er.textContent='Could not open that image.'};img.src=URL.createObjectURL(f)};
  $('test').onclick=()=>fetch('/api/test/'+view,{method:'POST'});
  const sb=()=>{$('snd').textContent='Sound: '+(sound?'on':'off')};sb();$('snd').onclick=()=>{sound=!sound;try{localStorage.setItem('snd',sound?'1':'0')}catch{}sb();chime()};
  $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('hook').textContent);$('cp').textContent='Copied'}catch{$('cp').textContent='Select the link and copy it'}};
