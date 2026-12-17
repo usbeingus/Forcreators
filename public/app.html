@@ -50,13 +50,24 @@ html.fo.tp #fb{background:transparent}html.fo.tp .ft{text-shadow:0 2px 8px rgba(
 </style></head><body>
 <div id="al" role="status" aria-live="polite"><div class="n" id="an"></div><div class="a" id="aa"></div><div class="m" id="am"></div><i></i></div>
 <div id="fb" class="hide"><div class="ft"><span id="fnm"></span><span id="fam"></span></div><div class="tr"><div id="fi"></div></div></div>
+<main id="reset" class="hide">
+<h1>Choose a new password</h1>
+<label for="np" style="font-weight:600;display:block;margin-top:14px">New password</label>
+<input id="np" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+<div class="bar"><button id="rb">Save password</button></div><p id="re" style="color:#c2410c;margin-top:8px"></p>
+</main>
 <main id="home" class="hide">
 <h1>Know the moment someone pays you.</h1>
 <p>Show your payment QR as usual. When a supporter pays, a bank alert reaches your phone, and Chime turns it into an on-screen alert for you or your stream.</p>
-<label for="nm" style="font-weight:600">Your name or channel</label>
-<input id="nm" maxlength="40" autocomplete="off" placeholder="e.g. Asha Plays">
-<div class="bar"><button id="mk">Create my dashboard</button></div><p id="er" style="color:#c2410c;margin-top:8px"></p>
-<p>Chime never asks for your bank login, UPI PIN or OTP. It keeps only the sender name, amount and time, never the SMS itself.</p>
+<div class="bar"><button id="tsu">Create account</button><button class="alt" id="tli">Log in</button></div>
+<div id="nmw"><label for="nm" style="font-weight:600;display:block;margin-top:14px">Your name or channel</label>
+<input id="nm" maxlength="40" autocomplete="name" placeholder="e.g. Asha Plays"></div>
+<label for="em" style="font-weight:600;display:block;margin-top:12px">Email</label>
+<input id="em" type="email" autocomplete="email" autocapitalize="off" placeholder="you@example.com">
+<label for="pw" style="font-weight:600;display:block;margin-top:12px">Password</label>
+<input id="pw" type="password" autocomplete="new-password" placeholder="At least 8 characters">
+<div class="bar"><button id="mk">Create account</button></div><p id="fgw" class="hide" style="margin:10px 0 0"><a href="#" id="fg2" style="color:var(--ink)">Forgot your password?</a></p><p id="er" style="color:#c2410c;margin-top:8px"></p>
+<p>Chime keeps your email and a scrambled copy of your password, plus the sender name, amount and time of each payment. It never stores the SMS itself and never asks for your bank login, UPI PIN or OTP. You can delete everything from your dashboard at any time. If you forget your password, use “Forgot your password?” on the log in screen.</p>
 </main>
 <main id="dash" class="hide">
 <h1 id="hi"></h1>
@@ -84,7 +95,7 @@ html.fo.tp #fb{background:transparent}html.fo.tp .ft{text-shadow:0 2px 8px rgba(
 <div class="step"><b>1. Copy your private link</b><span class="url" id="hook"></span><button class="alt" id="cp">Copy link</button><p style="margin-top:8px">Keep it private. Anyone with it can add payments.</p></div>
 <div class="step"><b>2. Forward bank SMS to it</b><p>Android: in MacroDroid or SMS Forwarder, add a rule: when a message contains “credited”, send an HTTP POST to the link with the message as text.<br>iPhone: in Shortcuts, add an automation for messages containing “credited” that runs “Get contents of URL” with method POST and the message as the body.</p></div>
 <div class="step"><b>3. Show alerts on stream</b><span class="url" id="ovl"></span><p>In OBS, add a Browser Source with this link. It stays transparent until a payment arrives.</p></div>
-<h2>Your data</h2><p>Deleting removes your dashboard, link and payment history for good.</p><button class="alt" id="del">Delete my data</button>
+<h2>Your data</h2><p>Deleting removes your account, dashboard, link and payment history for good.</p><button class="alt" id="del">Delete my data</button>
 </main>
 <script>
 const $=id=>document.getElementById(id),P=location.pathname.split('/').filter(Boolean),mode=P[0]||'home',view=P[1];
@@ -154,5 +165,18 @@ else if(mode==='c'){$('dash').classList.remove('hide');let list=[];
  const sb=()=>{$('snd').textContent='Sound: '+(sound?'on':'off')};sb();$('snd').onclick=()=>{sound=!sound;try{localStorage.setItem('snd',sound?'1':'0')}catch{}sb();chime()};
  $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('hook').textContent);$('cp').textContent='Copied'}catch{$('cp').textContent='Select the link and copy it'}};
  $('del').onclick=()=>{if(confirm('Delete your dashboard and all payment history?'))fetch('/api/me/'+view,{method:'DELETE'}).then(()=>location.href='/')}}
-else{$('home').classList.remove('hide');$('mk').onclick=async()=>{const r=await fetch('/api/creators',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('nm').value})});const d=await r.json();if(r.ok)location.href='/c/'+d.view;else $('er').textContent=d.error}}
+else if(mode==='reset'){$('reset').classList.remove('hide');const tok=new URLSearchParams(location.hash.slice(1)).get('access_token');
+ if(!tok)$('re').textContent='This link is not valid or has expired. Ask for a new one from the log in screen.';
+ $('rb').onclick=async()=>{$('re').style.color='#c2410c';$('re').textContent='';if(!tok)return;
+  const r=await fetch('/api/reset',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:tok,password:$('np').value})});const d=await r.json();
+  if(r.ok){$('re').style.color='var(--grn)';$('re').textContent='Password changed. Taking you to log in…';setTimeout(()=>{location.href='/'},1500)}else $('re').textContent=d.error}}
+else{$('home').classList.remove('hide');let mode2='signup';
+ const sw=m=>{mode2=m;$('nmw').classList.toggle('hide',m!=='signup');$('mk').textContent=m==='signup'?'Create account':'Log in';$('pw').autocomplete=m==='signup'?'new-password':'current-password';$('tsu').className=m==='signup'?'':'alt';$('tli').className=m==='login'?'':'alt';$('er').textContent='';$('er').style.color='#c2410c';$('fgw').classList.toggle('hide',m!=='login')};
+ $('fg2').onclick=async e=>{e.preventDefault();const em=$('em').value.trim();$('er').style.color='#c2410c';if(!em){$('er').textContent='Type your email above first.';return}
+  try{const r=await fetch('/api/forgot',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:em})});const d=await r.json();$('er').style.color=r.ok?'var(--grn)':'#c2410c';$('er').textContent=d.message||d.error}catch(x){$('er').textContent='Could not reach the server. Try again.'}};
+ $('tsu').onclick=()=>sw('signup');$('tli').onclick=()=>sw('login');sw('signup');
+ $('mk').onclick=async()=>{const b=$('mk');b.disabled=true;$('er').textContent='';
+  try{const r=await fetch('/api/'+(mode2==='signup'?'signup':'login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('nm').value,email:$('em').value,password:$('pw').value})});
+   const d=await r.json();if(r.status===202){$('er').style.color='var(--grn)';$('er').textContent=d.message}else if(r.ok)location.href='/c/'+d.view;else $('er').textContent=d.error||'Something went wrong'}
+  catch(e){$('er').textContent='Could not reach the server. Try again.'}b.disabled=false}}
 </script></body></html>
