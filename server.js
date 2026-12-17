@@ -4,6 +4,7 @@ const PORT=process.env.PORT||3000;
 const SB_URL=(process.env.SUPABASE_URL||'').replace(/\/$/,''),SB_KEY=process.env.SUPABASE_KEY||'',SB_ANON=process.env.SUPABASE_ANON_KEY||'';
 const SITE=(process.env.SITE_URL||'').replace(/\/$/,'');
 if(!SB_URL||!SB_KEY||!SB_ANON){console.error('Set SUPABASE_URL, SUPABASE_KEY (the secret key) and SUPABASE_ANON_KEY (the publishable key).');process.exit(1)}
+if(SB_KEY.startsWith('sb_publishable_')||SB_KEY===SB_ANON){console.error('SUPABASE_KEY must be the SECRET key (starts with sb_secret_), not the publishable key.');process.exit(1)}
 const hdr=k=>{const h={apikey:k,'Content-Type':'application/json'};if(k.startsWith('eyJ'))h.Authorization='Bearer '+k;return h};
 const E=encodeURIComponent, okId=x=>/^[A-Za-z0-9]{1,40}$/.test(String(x));
 async function call(url,method,headers,body){
@@ -70,7 +71,7 @@ const server=http.createServer(async(req,res)=>{
       const uid=(a.data.user&&a.data.user.id)||a.data.id;
       const c={view:rid(6),key:rid(12),owner:uid,name};
       const ins=await db('POST','creators',c,'return=minimal');
-      if(!ins.ok)return send(res,409,{error:'An account with this email already exists. Log in instead.'});
+      if(!ins.ok)return ins.status===401||ins.status===403?send(res,500,{error:'The server cannot write to the database. Its SUPABASE_KEY must be the secret key.'}):send(res,409,{error:'An account with this email already exists. Log in instead.'});
       if(a.data.access_token)return send(res,201,{view:c.view,key:c.key,name});
       return send(res,202,{confirm:true,message:'Almost done. Open the email we sent you, tap the confirmation link, then log in.'});
     }
@@ -80,8 +81,14 @@ const server=http.createServer(async(req,res)=>{
       const a=await gotrue('POST','token?grant_type=password',{email,password:pw});
       if(!a.ok){if(a.data&&a.data.error_code==='email_not_confirmed')return send(res,403,{error:'Please confirm your email first. Check your inbox.'});
         return send(res,401,{error:'Wrong email or password'})}
-      const c=await first('creators?select=*&owner=eq.'+E(a.data.user.id));
-      if(!c)return send(res,404,{error:'No dashboard found for this account'});
+      let c=await first('creators?select=*&owner=eq.'+E(a.data.user.id));
+      if(!c){
+        // The account exists but its dashboard was never saved, so make it now.
+        const meta=a.data.user.user_metadata||{};
+        c={view:rid(6),key:rid(12),owner:a.data.user.id,name:String(meta.name||email.split('@')[0]).slice(0,40)};
+        const ins=await db('POST','creators',c,'return=minimal');
+        if(!ins.ok)return send(res,500,{error:'The server cannot save your dashboard. Its SUPABASE_KEY must be the secret key, and supabase.sql must have been run.'});
+      }
       return send(res,200,{view:c.view,key:c.key,name:c.name});
     }
     if(req.method==='POST'&&p[0]==='api'&&p[1]==='forgot'){
