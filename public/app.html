@@ -179,4 +179,6 @@ else{$('home').classList.remove('hide');let mode2='signup';
   try{const r=await fetch('/api/'+(mode2==='signup'?'signup':'login'),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:$('nm').value,email:$('em').value,password:$('pw').value})});
    const d=await r.json();if(r.status===202){$('er').style.color='var(--grn)';$('er').textContent=d.message}else if(r.ok)location.href='/c/'+d.view;else $('er').textContent=d.error||'Something went wrong'}
   catch(e){$('er').textContent='Could not reach the server. Try again.'}b.disabled=false}}
-</script></body></html>
+</script>
+</body>
+</html>
