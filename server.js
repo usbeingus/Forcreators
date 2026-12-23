@@ -55,7 +55,9 @@ const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://x'),p=u.pathname.split('/').filter(Boolean);
   res.setHeader('X-Content-Type-Options','nosniff');
   try{
-    if(req.method==='GET'&&(p.length===0||(p.length===1&&p[0]==='reset')||(['c','o','f'].includes(p[0])&&p.length===2))){
+    // A light check that does not touch the database. A free pinger can call it to keep a free server awake.
+    if((req.method==='GET'||req.method==='HEAD')&&p.length===1&&p[0]==='health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end(req.method==='HEAD'?undefined:'ok')}
+    if(req.method==='GET'&&(p.length===0||(p.length===1&&p[0]==='reset')||(['c','o','f','t'].includes(p[0])&&p.length===2))){
       res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(__dirname,'public','app.html')));
     }
     if(req.method==='POST'&&p[0]==='api'&&p[1]==='signup'){
@@ -128,6 +130,18 @@ const server=http.createServer(async(req,res)=>{
       const f=await first('funds?select=name,goal,raised&id=eq.'+E(p[2]));
       return f?send(res,200,{name:f.name,goal:Number(f.goal),raised:Number(f.raised)}):send(res,404,{error:'Not found'});
     }
+    if(req.method==='GET'&&p[0]==='api'&&p[1]==='top'&&okId(p[2])){
+      const r=await db('GET','payments?select=name,amt&view=eq.'+p[2]+'&order=at.desc&limit=2000');
+      const by={};(r.data||[]).forEach(x=>{by[x.name]=(by[x.name]||0)+Number(x.amt)});
+      return send(res,200,{top:Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,total])=>({name,total}))});
+    }
+    if(req.method==='GET'&&p[0]==='api'&&p[1]==='export'&&p[2]&&/\.csv$/.test(p[2])){
+      const view=p[2].replace(/\.csv$/,'');if(!okId(view))return send(res,404,{error:'Not found'});
+      const r=await db('GET','payments?select=*&view=eq.'+view+'&order=at.asc&limit=5000');
+      const q=x=>{x=String(x==null?'':x);if(/^[=+\-@]/.test(x))x="'"+x;return '"'+x.replace(/"/g,'""')+'"'};
+      const rows=['Date,Name,Amount,Fund'].concat((r.data||[]).map(x=>[new Date(x.at).toISOString(),q(x.name),Number(x.amt),q(x.fund_name)].join(',')));
+      res.writeHead(200,{'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="chime-payments.csv"'});return res.end(rows.join('\n'));
+    }
     if(p[0]==='api'&&p[1]==='me'&&p[2]){
       const c=await byView(p[2]);if(!c)return send(res,404,{error:'Not found'});
       if(req.method==='GET'){
@@ -142,7 +156,9 @@ const server=http.createServer(async(req,res)=>{
     }
     if(req.method==='POST'&&p[0]==='api'&&p[1]==='test'&&p[2]){
       const c=await byView(p[2]);if(!c)return send(res,404,{error:'Not found'});
-      push(c.view,{type:'payment',name:'Test Supporter',amt:100,test:true});return send(res,200,{ok:true});
+      let j={};try{j=JSON.parse(await body(req)||'{}')}catch{}
+      const amt=Math.min(100000,Math.max(1,Math.round(Number(j.amt)||100))),name=String(j.name||'Test Supporter').trim().slice(0,40)||'Test Supporter';
+      push(c.view,{type:'payment',name,amt,test:true});return send(res,200,{ok:true});
     }
     if(req.method==='GET'&&p[0]==='events'&&p[1]){
       const c=await byView(p[1]);if(!c){res.writeHead(404);return res.end()}
