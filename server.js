@@ -23,15 +23,15 @@ const clients={}; // view or fund id -> Set of live connections
 // Reads a bank SMS or payment notification. Returns null unless it is a credit. The text itself is never stored.
 function parse(s){
   s=String(s||'');
-  if(!/credit|received/i.test(s)||/debit|withdrawn|sent to/i.test(s)&&!/credited/i.test(s))return null;
-  const a=s.match(/(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d+)?)/i);if(!a)return null;
+  if(!/credit|received/i.test(s)||/debited|debit alert|withdrawn|sent to/i.test(s)&&!/credited/i.test(s))return null;
+  const a=s.match(/(?:rs\.?|inr|₹)\s*([\d,]+(?:\.\d+)?)|([\d,]+(?:\.\d+)?)\s*(?:inr|rs\b|rupees?)/i);if(!a)return null;
   let n=null,m;
   if(m=s.match(/UPI\/([A-Za-z][A-Za-z .]+?)\//))n=m[1];
   else if(m=s.match(/from\s+([A-Za-z][A-Za-z .]*?)\s*(?:[(,.!]|\s+(?:via|on|to|using|in|at|ref|upi)\b|$)/i))n=m[1];
   else if(m=s.match(/from\s+([\w.\-]+)@\w+/))n=m[1].replace(/[._\-]+/g,' ');
   n=(n||'Someone').trim().replace(/\b\w/g,c=>c.toUpperCase()).slice(0,40);
   const ref=(s.match(/\b(\d{12})\b/)||[])[1]||null;
-  return{name:n,amt:parseFloat(a[1].replace(/,/g,'')),ref};
+  return{name:n,amt:parseFloat((a[1]||a[2]).replace(/,/g,'')),ref};
 }
 // Finds the account digits a bank SMS mentions, e.g. "A/c XX1234" or "account ending 1234".
 function acct4(s){
