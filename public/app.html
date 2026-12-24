@@ -45,7 +45,7 @@ button.alt{background:transparent;color:var(--ink)}button:focus-visible,input:fo
 @keyframes sheen{from{background-position:130% 0}to{background-position:-130% 0}}
 @keyframes drain{to{transform:scaleX(0)}}
 @keyframes burst{from{transform:translate(0,0) rotate(0);opacity:1}to{transform:translate(var(--dx),var(--dy)) rotate(var(--r));opacity:0}}
-@media (prefers-reduced-motion:reduce){.cf{display:none}#al.in,#al.out{animation:none;transform:none;opacity:1}#al.in .a,#al.in i,#al.in .av,#al.t4.in .a{animation:none}}
+@media (prefers-reduced-motion:reduce){.cf{display:none}#al.in{animation:none;transform:none;opacity:1}#al.out{animation:none;transform:translateY(60%);opacity:0}#al.in .a,#al.in i,#al.in .av,#al.t4.in .a{animation:none}}
 html.ov,html.ov body{background:transparent}html.ov main{display:none}
 .hide{display:none}
 #tpw{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:center;background:#0c1626;color:#fff;padding:0 4vmin;font-size:min(8.5vh,3.2vw)}
