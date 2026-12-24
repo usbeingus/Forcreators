@@ -178,8 +178,10 @@ const server=http.createServer(async(req,res)=>{
       if(limited(c.key))return send(res,429,{error:'Slow down'});
       const raw=await body(req);let msg=raw,src='s';
       const ct=req.headers['content-type']||'';
-      if(ct.includes('json')){try{const j=JSON.parse(raw);msg=j.message||j.sms||j.text||j.body||'';if(j.source==='notification')src='n'}catch{}}
+      if(ct.includes('json')){try{const j=JSON.parse(raw);msg=j.message||j.sms||j.text||j.body||'';if(j.source==='notification')src='n';else if(j.source==='selftest')src='t'}catch{}}
       else if(ct.includes('urlencoded')){const f=new URLSearchParams(raw);msg=f.get('message')||f.get('sms')||f.get('text')||raw}
+      // A connection test from the app: proves the link works and shows an alert, but saves nothing.
+      if(src==='t'){push(c.view,{type:'payment',name:'Chime Test',amt:1,test:true});return send(res,200,{ok:true,selftest:true})}
       const r=parse(msg);if(!r)return send(res,200,{ignored:true});
       // If the creator named their receiving account(s), ignore credits that mention a different account.
       const seen=acct4(msg),mine=c.accounts||[];
