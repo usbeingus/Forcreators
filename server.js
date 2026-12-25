@@ -18,6 +18,12 @@ const db=(method,q,body,prefer)=>call(SB_URL+'/rest/v1/'+q,method,{...hdr(SB_KEY
 const gotrue=(method,p,body,token)=>call(SB_URL+'/auth/v1/'+p,method,{...hdr(SB_ANON),...(token?{Authorization:'Bearer '+token}:{})},body);
 
 const rid=n=>crypto.randomBytes(n).toString('hex');
+// Stream overlays use a public id that cannot be turned back into the private dashboard link without the server's secret key.
+const PUBK=crypto.createHash('sha256').update('chime-pub'+SB_KEY).digest().subarray(0,16);
+const toPub=view=>{const c=crypto.createCipheriv('aes-128-ecb',PUBK,null);c.setAutoPadding(false);return Buffer.concat([c.update(Buffer.from(view.padEnd(16,'0'),'utf8')),c.final()]).toString('hex')};
+const fromPub=pub=>{if(!/^[0-9a-f]{32}$/.test(String(pub)))return null;const d=crypto.createDecipheriv('aes-128-ecb',PUBK,null);d.setAutoPadding(false);
+  const v=Buffer.concat([d.update(Buffer.from(pub,'hex')),d.final()]).toString('utf8');return /^[0-9a-f]{12}0000$/.test(v)?v.slice(0,12):null};
+const CONTACT=process.env.CONTACT_EMAIL||'the site owner';
 const clients={}; // view or fund id -> Set of live connections
 
 // Reads a bank SMS or payment notification. Returns null unless it is a credit. The text itself is never stored.
@@ -57,8 +63,8 @@ const server=http.createServer(async(req,res)=>{
   try{
     // A light check that does not touch the database. A free pinger can call it to keep a free server awake.
     if((req.method==='GET'||req.method==='HEAD')&&p.length===1&&p[0]==='health'){res.writeHead(200,{'Content-Type':'text/plain'});return res.end(req.method==='HEAD'?undefined:'ok')}
-    if(req.method==='GET'&&(p.length===0||(p.length===1&&p[0]==='reset')||(['c','o','f','t'].includes(p[0])&&p.length===2))){
-      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(__dirname,'public','app.html')));
+    if(req.method==='GET'&&(p.length===0||(p.length===1&&(p[0]==='reset'||p[0]==='privacy'))||(['c','o','f','t'].includes(p[0])&&p.length===2))){
+      res.writeHead(200,{'Content-Type':'text/html; charset=utf-8'});return res.end(fs.readFileSync(path.join(__dirname,'public','app.html'),'utf8').replace(/\{\{CONTACT\}\}/g,CONTACT));
     }
     if(req.method==='POST'&&p[0]==='api'&&p[1]==='signup'){
       if(limited('su'+ipOf(req),10))return send(res,429,{error:'Too many attempts. Try again in a minute.'});
@@ -131,7 +137,8 @@ const server=http.createServer(async(req,res)=>{
       return f?send(res,200,{name:f.name,goal:Number(f.goal),raised:Number(f.raised)}):send(res,404,{error:'Not found'});
     }
     if(req.method==='GET'&&p[0]==='api'&&p[1]==='top'&&okId(p[2])){
-      const r=await db('GET','payments?select=name,amt&view=eq.'+p[2]+'&order=at.desc&limit=2000');
+      const tv=fromPub(p[2])||p[2];
+      const r=await db('GET','payments?select=name,amt&view=eq.'+tv+'&order=at.desc&limit=2000');
       const by={};(r.data||[]).forEach(x=>{by[x.name]=(by[x.name]||0)+Number(x.amt)});
       return send(res,200,{top:Object.entries(by).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([name,total])=>({name,total}))});
     }
@@ -146,7 +153,7 @@ const server=http.createServer(async(req,res)=>{
       const c=await byView(p[2]);if(!c)return send(res,404,{error:'Not found'});
       if(req.method==='GET'){
         const [pay,fun]=await Promise.all([db('GET','payments?select=*&view=eq.'+c.view+'&order=at.desc&limit=100'),db('GET','funds?select=*&view=eq.'+c.view+'&order=created.asc')]);
-        return send(res,200,{name:c.name,key:c.key,payments:(pay.data||[]).map(payOut),funds:(fun.data||[]).map(fundOut),accounts:c.accounts||[]});
+        return send(res,200,{name:c.name,key:c.key,pub:toPub(c.view),payments:(pay.data||[]).map(payOut),funds:(fun.data||[]).map(fundOut),accounts:c.accounts||[]});
       }
       if(req.method==='DELETE'){
         await db('DELETE','creators?view=eq.'+c.view);
@@ -161,7 +168,7 @@ const server=http.createServer(async(req,res)=>{
       push(c.view,{type:'payment',name,amt,test:true});return send(res,200,{ok:true});
     }
     if(req.method==='GET'&&p[0]==='events'&&p[1]){
-      const c=await byView(p[1]);if(!c){res.writeHead(404);return res.end()}
+      const c=await byView(fromPub(p[1])||p[1]);if(!c){res.writeHead(404);return res.end()}
       res.writeHead(200,{'Content-Type':'text/event-stream','Cache-Control':'no-cache',Connection:'keep-alive'});
       res.write('retry: 2000\n\n');(clients[c.view]=clients[c.view]||new Set()).add(res);
       const ping=setInterval(()=>res.write(': ping\n\n'),25000);
