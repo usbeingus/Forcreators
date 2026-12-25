@@ -67,6 +67,23 @@ html.fo.tp #fb{background:transparent}html.fo.tp .ft{text-shadow:0 2px 8px rgba(
 <div id="al" role="status" aria-live="polite"><div class="av" id="av"></div><div class="bd"><span class="bg" id="bg"></span><div class="n" id="an"></div><div class="a" id="aa"></div><div class="m" id="am"></div></div><i></i></div>
 <div id="fb" class="hide"><div class="ft"><span id="fnm"></span><span id="fam"></span></div><div class="tr"><div id="fi"></div></div></div>
 <div id="tpw" class="hide"><h3>Top supporters</h3><ol id="tl"></ol></div>
+<main id="privacy" class="hide">
+<h1>Privacy and terms</h1>
+<p>This is a plain-language summary of how Chime handles your information.</p>
+<h2>What Chime collects</h2>
+<p>Your email address and name or channel. Your password, which is kept only as a scrambled hash and can’t be read by anyone. For each payment alert: the sender’s name, the amount, the time, and the fund it counted toward. The last 4 digits of your receiving bank account and the UPI ID you type in for funds, if you add them.</p>
+<h2>What Chime does not collect</h2>
+<p>It never asks for your bank login, UPI PIN or OTP. It never stores the text of your SMS or notifications. In the Android app, only messages that say money was credited or received are sent to the server so the name and amount can be read. All your other messages stay on your phone.</p>
+<h2>Where it is kept</h2>
+<p>Account and payment data is stored with Supabase. The site runs on Render. We don’t sell your data or share it with advertisers.</p>
+<h2>Deleting your data</h2>
+<p>Use “Delete my data” on your dashboard to remove your account, dashboard, funds and payment history for good. You can download your payments as a CSV file first.</p>
+<h2>What Chime is not</h2>
+<p>Chime does not handle money. Payments go straight to your own bank account. Alerts are based on messages and notifications, so they can be late or wrong. Don’t use them as your accounting record. The service is provided as is.</p>
+<h2>Contact</h2>
+<p>Questions or requests about your data: {{CONTACT}}.</p>
+<p><a href="/" style="color:var(--ink)">Back to Chime</a></p>
+</main>
 <main id="reset" class="hide">
 <h1>Choose a new password</h1>
 <label for="np" style="font-weight:600;display:block;margin-top:14px">New password</label>
@@ -84,7 +101,12 @@ html.fo.tp #fb{background:transparent}html.fo.tp .ft{text-shadow:0 2px 8px rgba(
 <label for="pw" style="font-weight:600;display:block;margin-top:12px">Password</label>
 <input id="pw" type="password" autocomplete="new-password" placeholder="At least 8 characters">
 <div class="bar"><button id="mk">Create account</button></div><p id="fgw" class="hide" style="margin:10px 0 0"><a href="#" id="fg2" style="color:var(--ink)">Forgot your password?</a></p><p id="er" style="color:#c2410c;margin-top:8px"></p>
-<p>Chime keeps your email and a scrambled copy of your password, plus the sender name, amount and time of each payment. It never stores the SMS itself and never asks for your bank login, UPI PIN or OTP. You can delete everything from your dashboard at any time. If you forget your password, use “Forgot your password?” on the log in screen.</p>
+<p>Chime keeps your email and a scrambled copy of your password, plus the sender name, amount and time of each payment. It never stores the SMS itself and never asks for your bank login, UPI PIN or OTP. You can delete everything from your dashboard at any time. If you forget your password, use “Forgot your password?” on the log in screen. <a href="/privacy" style="color:var(--ink)">Privacy and terms</a></p>
+<h2>Get the Android app</h2>
+<p>The app reads your bank’s “credited” texts and payment notifications and sends them to your dashboard. Install steps:</p>
+<div class="step"><b>1. Download</b><p><a href="https://github.com/usbeingus/chime-android./releases" style="color:var(--ink)">Open the downloads page</a> and tap the .apk file under the newest release.</p></div>
+<div class="step"><b>2. Install</b><p>If Google Play Protect warns you, tap More details, then Install anyway. Chime reads messages, which Android treats as sensitive.</p></div>
+<div class="step"><b>3. Allow access</b><p>Open the app, log in, tap Continue, then Allow for SMS. On Android 13 or newer, first open Settings, Apps, Chime, the three dots, and choose Allow restricted settings.</p></div>
 </main>
 <main id="dash" class="hide">
 <h1 id="hi"></h1>
@@ -116,6 +138,7 @@ html.fo.tp #fb{background:transparent}html.fo.tp .ft{text-shadow:0 2px 8px rgba(
 <div class="step"><b>3. Show alerts on stream</b><span class="url" id="ovl"></span><p>In OBS, add a Browser Source with this link. It stays transparent until a payment arrives.</p>
 <p style="margin-top:14px"><b>Top supporters widget</b></p><span class="url" id="topl"></span><p>Add it as a second Browser Source. It lists your top 5 supporters and updates by itself.</p></div>
 <h2>Your data</h2><p><a id="csv" href="#" style="color:var(--ink)">Download all payments as a CSV file</a> (use the Browser button in the app).</p><p>Deleting removes your account, dashboard, link and payment history for good.</p><button class="alt" id="del">Delete my data</button>
+<p style="margin-top:24px"><a href="/privacy" style="color:var(--ink)">Privacy and terms</a></p>
 </main>
 <script>
 const $=id=>document.getElementById(id),P=location.pathname.split('/').filter(Boolean),mode=P[0]||'home',view=P[1];
@@ -150,7 +173,7 @@ else if(mode==='c'){
   const f=$('feed');f.textContent='';if(!list.length){f.innerHTML='<p>Nothing yet. Send a test alert to see how it looks.</p>';return}
   list.slice(0,50).forEach(x=>{const r=document.createElement('div');r.className='row';const l=document.createElement('div'),s=document.createElement('small'),b=document.createElement('b'),a=document.createElement('div');
    b.textContent=x.name;s.textContent=new Date(x.at).toLocaleString([], {day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});a.className='amt';a.textContent='+'+inr(x.amt);l.append(b,s);r.append(l,a);f.append(r)})};
- fetch('/api/me/'+view).then(r=>r.ok?r.json():Promise.reject()).then(d=>{$('hi').textContent=d.name;$('hook').textContent=location.origin+'/hook/'+d.key;$('ovl').textContent=location.origin+'/o/'+view;$('topl').textContent=location.origin+'/t/'+view;list=d.payments;funds=d.funds||[];accts=d.accounts||[];render();libs.then(drawFunds);drawAccts();connect(p=>{if(!p.test){list.unshift(p);render();loadFunds()}})}).catch(()=>{$('hi').textContent='Dashboard not found'});
+ fetch('/api/me/'+view).then(r=>r.ok?r.json():Promise.reject()).then(d=>{$('hi').textContent=d.name;$('hook').textContent=location.origin+'/hook/'+d.key;$('ovl').textContent=location.origin+'/o/'+d.pub;$('topl').textContent=location.origin+'/t/'+d.pub;list=d.payments;funds=d.funds||[];accts=d.accounts||[];render();libs.then(drawFunds);drawAccts();connect(p=>{if(!p.test){list.unshift(p);render();loadFunds()}})}).catch(()=>{$('hi').textContent='Dashboard not found'});
  let accts=[];
  const drawAccts=()=>{const b=$('accs');b.textContent='';if(!accts.length){b.innerHTML='<p>No account set. Every credit alert is shown.</p>';return}
   accts.forEach(a=>{const c=document.createElement('span');c.className='chip';c.append('Account ending '+a);const x=document.createElement('button');x.textContent='×';x.setAttribute('aria-label','Remove');x.onclick=()=>saveAccts(accts.filter(y=>y!==a));c.append(x);b.append(c)})};
@@ -196,6 +219,7 @@ else if(mode==='c'){
  const sb=()=>{$('snd').textContent='Sound: '+(sound?'on':'off')};sb();$('snd').onclick=()=>{sound=!sound;try{localStorage.setItem('snd',sound?'1':'0')}catch{}sb();chime()};
  $('cp').onclick=async()=>{try{await navigator.clipboard.writeText($('hook').textContent);$('cp').textContent='Copied'}catch{$('cp').textContent='Select the link and copy it'}};
  $('del').onclick=()=>{if(confirm('Delete your dashboard and all payment history?'))fetch('/api/me/'+view,{method:'DELETE'}).then(()=>location.href='/')}}
+else if(mode==='privacy'){$('privacy').classList.remove('hide')}
 else if(mode==='reset'){$('reset').classList.remove('hide');const tok=new URLSearchParams(location.hash.slice(1)).get('access_token');
  if(!tok)$('re').textContent='This link is not valid or has expired. Ask for a new one from the log in screen.';
  $('rb').onclick=async()=>{$('re').style.color='#c2410c';$('re').textContent='';if(!tok)return;
